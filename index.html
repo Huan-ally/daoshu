@@ -230,6 +230,43 @@ input.shake{animation:shake .4s ease;border-color:var(--danger)!important}
 .submit-state.ok{color:var(--ok)}
 .submit-state.bad{color:var(--danger)}
 .submit-state .retry{padding:7px 12px;font-size:12.5px}
+.nav-count{display:inline-block;min-width:17px;height:17px;line-height:17px;padding:0 5px;margin-left:5px;
+  border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:700;vertical-align:1px}
+.nav-count[hidden]{display:none}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;
+  background:var(--surface2);border:1px solid var(--line-strong);color:var(--text);
+  font-size:13.5px;padding:10px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);
+  max-width:82vw;text-align:center}
+.toast.out{opacity:0;transition:opacity .3s}
+
+/* 错题本 / 回顾模式 */
+.wb-item{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:7px}
+.wb-item:first-child{border-top:none;padding-top:0}
+.wb-q{font-size:16px;color:var(--text);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wb-times{font-size:11.5px;color:var(--danger);border:1px solid currentColor;border-radius:999px;padding:0 7px;line-height:18px}
+.wb-a{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wb-a .mine{color:var(--danger);text-decoration:line-through}
+.wb-e{font-size:13px;color:var(--faint);line-height:1.7}
+.rv-card{display:grid;gap:14px}
+.rv-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rv-pos{font-size:13px;color:var(--faint);font-family:var(--font-mono)}
+.rv-tag{font-size:12px;color:var(--accent);border:1px solid rgba(255,180,84,.35);border-radius:999px;padding:1px 9px}
+.rv-q{font-size:clamp(20px,4vw,28px);text-align:center;padding:6px 0 2px;overflow-x:auto;overflow-y:hidden}
+.rv-opts{display:grid;gap:8px;margin-top:2px}
+.rv-opt{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);font-size:16px}
+.rv-opt .mk{font-family:var(--font-mono);font-size:12px;color:var(--faint);flex:none;width:35px}
+.rv-opt.correct{border-color:rgba(82,217,133,.55);background:rgba(82,217,133,.09)}
+.rv-opt.mine{border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.08)}
+.rv-opt .flag{font-size:11.5px;padding:0 7px;border-radius:999px;line-height:18px;flex:none}
+.rv-opt .flag.ok{color:var(--ok);border:1px solid currentColor}
+.rv-opt .flag.bad{color:var(--danger);border:1px solid currentColor}
+.rv-explain{font-size:13.5px;color:var(--muted);line-height:1.8;border-top:1px dashed var(--line);padding-top:12px}
+.rv-nav{display:flex;gap:12px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+@media(max-width:560px){
+  .rv-q{font-size:19px}
+  .rv-opt{font-size:14.5px;padding:10px 11px}
+  .rv-nav .btn{flex:1}
+}
 .rank-empty{text-align:center;color:var(--faint);padding:50px 0}
 .rank-list{display:grid;gap:10px}
 .rank-row{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:14px;background:var(--surface);
@@ -390,6 +427,7 @@ footer b{color:var(--muted);font-weight:600}
       <span>导数 · 积分公式竞赛<small>DERIVATIVE ⇄ ANTIDERIVATIVE · 高数练习</small></span>
     </button>
     <nav>
+      <button class="nav-link" data-nav="wrongbook" type="button">错题本<span class="nav-count" id="wbCount" hidden>0</span></button>
       <button class="nav-link" data-nav="ranking" type="button">排行榜</button>
       <button class="nav-link" data-nav="formula" type="button">对照表</button>
     </nav>
@@ -539,9 +577,11 @@ footer b{color:var(--muted);font-weight:600}
       <div id="rWrongList"></div>
     </div>
     <div class="result-actions">
+      <button class="btn btn-teal" id="btnReviewMode" type="button">错题回顾模式</button>
       <button class="btn btn-primary" id="btnReplay" type="button">再比一次</button>
       <button class="btn btn-ghost" id="btnNextPlayer" type="button">下一位选手</button>
       <button class="btn btn-teal" data-nav="formula" type="button">看对照表</button>
+      <button class="btn btn-ghost" data-nav="wrongbook" type="button">错题本</button>
       <button class="btn btn-ghost" data-nav="ranking" type="button">排行榜</button>
     </div>
   </section>
@@ -562,6 +602,52 @@ footer b{color:var(--muted);font-weight:600}
     <div class="rank-empty" id="rankEmpty" style="display:none">还没有比赛记录，先去比一场吧。</div>
     <div class="rank-list" id="rankList"></div>
     <div class="rank-bars" id="rankBars"></div>
+  </section>
+
+  <!-- ========== 错题本 ========== -->
+  <section id="view-wrongbook" class="view">
+    <div class="rank-toolbar">
+      <div>
+        <h2 class="section-title" style="margin-bottom:2px">错题本</h2>
+        <p class="section-sub" style="margin-bottom:0">做错和超时的题会自动收进来（最多 60 道）；同一道题反复错会累计次数。答对练习里的题会自动划掉。</p>
+      </div>
+      <div class="rank-btns">
+        <button class="btn btn-teal" id="btnReviewAll" type="button">逐题回顾</button>
+        <button class="btn btn-primary" id="btnPracticeWrong" type="button">练这些错题</button>
+        <button class="btn btn-ghost" id="btnClearWrong" type="button">清空</button>
+      </div>
+    </div>
+    <div class="board-status" id="wbStatus"></div>
+    <div class="rank-empty" id="wbEmpty" style="display:none">错题本还是空的 —— 说明你一场都没错过（或者还没开始比）。</div>
+    <div class="card" id="wbCard" style="display:none">
+      <div id="wbList"></div>
+    </div>
+  </section>
+
+  <!-- ========== 错题回顾模式 ========== -->
+  <section id="view-review" class="view">
+    <div class="rank-toolbar">
+      <div>
+        <h2 class="section-title" style="margin-bottom:2px" id="rvTitle">错题回顾</h2>
+        <p class="section-sub" style="margin-bottom:0" id="rvSub"></p>
+      </div>
+      <div class="rank-btns">
+        <button class="btn btn-ghost" id="btnRvExit" type="button">退出回顾</button>
+      </div>
+    </div>
+    <div class="card rv-card">
+      <div class="rv-head">
+        <span class="rv-pos" id="rvPos">1 / 1</span>
+        <span class="rv-tag" id="rvTag"></span>
+      </div>
+      <div class="rv-q" id="rvQ"></div>
+      <div class="rv-opts" id="rvOpts"></div>
+      <div class="rv-explain" id="rvExplain"></div>
+    </div>
+    <div class="rv-nav">
+      <button class="btn btn-ghost" id="btnRvPrev" type="button">← 上一题</button>
+      <button class="btn btn-primary" id="btnRvNext" type="button">下一题 →</button>
+    </div>
   </section>
 
   <!-- ========== 对照表 ========== -->
@@ -1234,6 +1320,17 @@ var TABLE = [
    ========================================================================== */
 var $ = function(sel){ return document.querySelector(sel); };
 var $$ = function(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+
+function toast(msg){
+  var el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(function(){
+    el.classList.add("out");
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 320);
+  }, 2200);
+}
 var MATH_ENGINE = (window.katex && typeof window.katex.render === "function") ? "katex" : "mini";
 
 function renderMath(el, latex, display){
@@ -1310,7 +1407,7 @@ if(document.fonts && document.fonts.ready && document.fonts.ready.then){
 }
 
 /* ---------------------------------------------------------------- 路由 */
-var VIEWS = ["home", "setup", "game", "result", "ranking", "formula"];
+var VIEWS = ["home", "setup", "game", "result", "wrongbook", "review", "ranking", "formula"];
 function currentView(){
   var h = (location.hash || "").replace("#", "");
   return VIEWS.indexOf(h) >= 0 ? h : "home";
@@ -1336,6 +1433,8 @@ function route(){
   }
   if(v === "ranking"){ renderRanking(); startBoardRefresh(); } else { stopBoardRefresh(); }
   if(v === "formula") renderFormula();
+  if(v === "wrongbook") renderWrongBook();
+  if(v === "review") renderReviewStep();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
@@ -1499,7 +1598,7 @@ function renderQuestion(){
   setBar((G.idx + 1) / G.qs.length);
 
   /* 题签显示"本次选择的难度"，不是模板自带的难度，避免和计时时长对不上 */
-  $("#gLevelTag").textContent = MODES[q.kind] + " · " + LEVELS[G.level].name + " · 第 " + (G.idx + 1) + " 题";
+  $("#gLevelTag").textContent = MODES[q.kind] + " · " + ((LEVELS[G.level] && LEVELS[G.level].name) || "练习") + " · 第 " + (G.idx + 1) + " 题";
   renderMath($("#gExpr"), displayExpr(q), true);
   var ask = askText(q), askEl = $("#gAsk");
   if(ask){ askEl.style.display = ""; renderExplain(askEl, ask); }
@@ -1671,6 +1770,261 @@ function renderWrongList(){
   fitAllMath();
 }
 
+/* ---------------------------------------------------------------- 错题本 */
+var WRONG_KEY = "dj_wrongbook_v1", WRONG_MAX = 60;
+var rvList = [], rvIdx = 0, rvTitleText = "错题回顾";
+
+function wbFingerprint(q){
+  var c = q.options[indexOfCorrect(q)];
+  return (q.kind || "") + "|" + q.expr + "|" + (c ? c.latex : "");
+}
+function wbExprOf(rec){
+  if(rec.kind === "integ") return "\\int " + rec.expr + "\\,dx";
+  if(rec.kind === "deriv") return "\\left(" + rec.expr + "\\right)'";
+  return rec.expr;
+}
+function loadWrong(){
+  try{
+    var a = JSON.parse(window.localStorage.getItem(WRONG_KEY) || "[]");
+    return Array.isArray(a) ? a : [];
+  }catch(e){ return []; }
+}
+function saveWrong(list){
+  try{ window.localStorage.setItem(WRONG_KEY, JSON.stringify((list || []).slice(0, WRONG_MAX))); }catch(e){}
+}
+function updateWrongBadge(){
+  var el = $("#wbCount");
+  if(!el) return;
+  var n = loadWrong().length;
+  if(n){ el.hidden = false; el.textContent = n > 99 ? "99+" : String(n); }
+  else{ el.hidden = true; }
+}
+/* 把一场比赛的错题并入错题本：同题只累计次数，不重复堆 */
+function recordWrongFromLog(log){
+  var book = loadWrong();
+  (log || []).forEach(function(it){
+    if(it.good) return;
+    var q = it.q;
+    if(!q || !q.options) return;
+    var key = wbFingerprint(q), ansIdx = indexOfCorrect(q);
+    if(ansIdx < 0) return;
+    var pick = it.timeout ? null : (q.options[it.pick] ? q.options[it.pick].latex : null);
+    var i, hit = -1;
+    for(i = 0; i < book.length; i++) if(book[i].key === key){ hit = i; break; }
+    if(hit >= 0){
+      var old = book.splice(hit, 1)[0];
+      old.n = (old.n || 1) + 1;
+      old.pick = pick;
+      old.ts = Date.now();
+      book.unshift(old);
+    }else{
+      book.unshift({
+        key: key, kind: q.kind, expr: q.expr,
+        opts: q.options.map(function(o){ return o.latex; }),
+        ansIdx: ansIdx, pick: pick,
+        explain: q.explain || "", ts: Date.now(), n: 1
+      });
+    }
+  });
+  saveWrong(book);
+  updateWrongBadge();
+}
+function renderWrongBook(){
+  var book = loadWrong();
+  var card = $("#wbCard"), empty = $("#wbEmpty"), st = $("#wbStatus"), listEl = $("#wbList");
+  $("#btnReviewAll").disabled = !book.length;
+  $("#btnPracticeWrong").disabled = !book.length;
+  $("#btnClearWrong").disabled = !book.length;
+  if(!book.length){
+    card.style.display = "none";
+    empty.style.display = "";
+    st.textContent = "错题本为空";
+    return;
+  }
+  card.style.display = "";
+  empty.style.display = "none";
+  var t = new Date(book[0].ts);
+  st.textContent = "共 " + book.length + " 道 · 最近一次做错 " +
+    t.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) +
+    " · 最多保留 " + WRONG_MAX + " 道";
+  listEl.innerHTML = "";
+  book.forEach(function(rec){
+    var item = document.createElement("div");
+    item.className = "wb-item";
+
+    var q = document.createElement("div");
+    q.className = "wb-q";
+    var qm = document.createElement("span");
+    renderMath(qm, wbExprOf(rec));
+    q.appendChild(qm);
+    if((rec.n || 1) > 1){
+      var badge = document.createElement("span");
+      badge.className = "wb-times";
+      badge.textContent = "错 " + rec.n + " 次";
+      q.appendChild(badge);
+    }
+    item.appendChild(q);
+
+    var a = document.createElement("div");
+    a.className = "wb-a";
+    a.appendChild(document.createTextNode("你的答案："));
+    if(rec.pick){
+      var mine = document.createElement("span");
+      mine.className = "mine";
+      renderMath(mine, rec.pick);
+      a.appendChild(mine);
+    }else{
+      a.appendChild(document.createTextNode("超时未答"));
+    }
+    a.appendChild(document.createTextNode("　正确答案："));
+    var am = document.createElement("span");
+    renderMath(am, rec.opts[rec.ansIdx]);
+    a.appendChild(am);
+    item.appendChild(a);
+
+    var ex = document.createElement("div");
+    ex.className = "wb-e";
+    renderExplain(ex, rec.explain || "");
+    item.appendChild(ex);
+    listEl.appendChild(item);
+  });
+  fitAllMath();
+}
+
+/* ---- 回顾模式（逐题过） ---- */
+function normFromBook(rec){
+  return { kind: rec.kind, expr: rec.expr, opts: rec.opts, ansIdx: rec.ansIdx,
+           pick: rec.pick, explain: rec.explain, tag: "" };
+}
+function normFromLog(it){
+  var q = it.q;
+  return { kind: q.kind, expr: q.expr,
+           opts: q.options.map(function(o){ return o.latex; }),
+           ansIdx: indexOfCorrect(q),
+           pick: it.timeout ? null : (q.options[it.pick] ? q.options[it.pick].latex : null),
+           explain: q.explain || "", tag: q.tag || "" };
+}
+function openReview(items, title){
+  if(!items || !items.length){ toast("没有可回顾的错题"); return; }
+  rvList = items;
+  rvIdx = 0;
+  rvTitleText = title || "错题回顾";
+  go("review");
+  renderReviewStep();
+}
+function renderReviewStep(){
+  var it = rvList[rvIdx];
+  if(!it) return;
+  $("#rvTitle").textContent = rvTitleText;
+  $("#rvSub").textContent = "共 " + rvList.length + " 道 · 题面、你的选择、正确答案和解析都在这一页";
+  $("#rvPos").textContent = (rvIdx + 1) + " / " + rvList.length;
+  $("#rvTag").textContent = (it.kind === "integ" ? "积分" : (it.kind === "deriv" ? "求导" : "概念")) +
+    (it.tag ? " · " + it.tag : "");
+
+  var qEl = $("#rvQ");
+  qEl.innerHTML = "";
+  renderMath(qEl, wbExprOf(it));
+
+  var letters = ["A", "B", "C", "D"];
+  var optsEl = $("#rvOpts");
+  optsEl.innerHTML = "";
+  it.opts.forEach(function(latex, i){
+    var isAns = (i === it.ansIdx), isMine = (it.pick && latex === it.pick && !isAns);
+    var row = document.createElement("div");
+    row.className = "rv-opt" + (isAns ? " correct" : "") + (isMine ? " mine" : "");
+    var mk = document.createElement("span");
+    mk.className = "mk";
+    mk.textContent = letters[i] || String(i + 1);
+    row.appendChild(mk);
+    var mm = document.createElement("span");
+    renderMath(mm, latex);
+    row.appendChild(mm);
+    if(isAns){
+      var f = document.createElement("span");
+      f.className = "flag ok";
+      f.textContent = "正确";
+      row.appendChild(f);
+    }else if(isMine){
+      var f2 = document.createElement("span");
+      f2.className = "flag bad";
+      f2.textContent = "你选的";
+      row.appendChild(f2);
+    }
+    optsEl.appendChild(row);
+  });
+
+  var ex = $("#rvExplain");
+  ex.innerHTML = "";
+  renderExplain(ex, (it.pick === null ? "这一题超时未作答。" : "") + (it.explain || ""));
+
+  $("#btnRvPrev").disabled = rvIdx <= 0;
+  $("#btnRvNext").disabled = rvIdx >= rvList.length - 1;
+  fitAllMath();
+}
+/* ---- 只练错题 ---- */
+function startWrongPractice(){
+  var book = loadWrong();
+  if(!book.length){ toast("错题本是空的"); return; }
+  var qs = book.map(function(rec){
+    var opts = rec.opts.map(function(latex, i){ return { latex: latex, correct: (i === rec.ansIdx) }; });
+    return { kind: rec.kind, expr: rec.expr, explain: rec.explain, tag: "错题练习",
+             wbKey: rec.key, options: shuffle(opts) };
+  });
+  stopClock();
+  G = {
+    name: (($("#pname").value || "").trim().slice(0, 12)) || "练习",
+    mode: "wrong", level: "all", timed: false, practice: true,
+    qs: shuffle(qs), idx: 0,
+    score: 0, combo: 0, correct: 0, wrong: 0,
+    answered: false, lastPick: -1,
+    tAcc: 0, tLast: 0, qAcc: 0, qLimit: 0,
+    clock: null, log: [], used: 0, done: false
+  };
+  go("game");
+  renderQuestion();
+  startClock();
+}
+/* 练习结算：答对的从错题本划掉，答错的继续累计 */
+function applyPracticeResult(){
+  var book = loadWrong(), mastered = {}, kept = [];
+  G.log.forEach(function(it){
+    if(it.good && it.q && it.q.wbKey) mastered[it.q.wbKey] = true;
+  });
+  book.forEach(function(r){ if(!mastered[r.key]) kept.push(r); });
+  saveWrong(kept);
+  recordWrongFromLog(G.log);
+  updateWrongBadge();
+  return book.length - kept.length;
+}
+
+/* ---- 错题本 / 回顾模式 的按钮 ---- */
+$("#btnReviewMode").addEventListener("click", function(){
+  var bad = (G && G.log ? G.log.filter(function(it){ return !it.good; }) : []).map(normFromLog);
+  openReview(bad, "本场错题回顾");
+});
+$("#btnReviewAll").addEventListener("click", function(){
+  var book = loadWrong();
+  if(!book.length){ toast("错题本是空的"); return; }
+  openReview(book.map(normFromBook), "错题本回顾");
+});
+$("#btnPracticeWrong").addEventListener("click", startWrongPractice);
+$("#btnClearWrong").addEventListener("click", function(){
+  var n = loadWrong().length;
+  if(!n){ toast("错题本是空的"); return; }
+  if(!window.confirm("清空错题本？（共 " + n + " 道，清空后无法恢复）")) return;
+  saveWrong([]);
+  updateWrongBadge();
+  renderWrongBook();
+  toast("错题本已清空");
+});
+$("#btnRvPrev").addEventListener("click", function(){
+  if(rvIdx > 0){ rvIdx--; renderReviewStep(); }
+});
+$("#btnRvNext").addEventListener("click", function(){
+  if(rvIdx < rvList.length - 1){ rvIdx++; renderReviewStep(); }
+});
+$("#btnRvExit").addEventListener("click", function(){ go("wrongbook"); });
+
 function finishGame(){
   if(!G || G.done) return;          /* 幂等：连点「出成绩」或按回车两次也只结算一次 */
   G.done = true;
@@ -1680,17 +2034,34 @@ function finishGame(){
   var acc = total ? Math.round(G.correct / total * 100) : 0;
   G.used = used;
   $("#rScore").innerHTML = G.score + "<small> 分</small>";
-  $("#rVerdict").textContent = G.name + " · " + MODES[G.mode] + " · 正确率 " + acc + "% · " + verdictOf(acc);
   $("#rCorrect").textContent = G.correct;
   $("#rWrong").textContent = G.wrong;
   $("#rTime").textContent = used + "s";
+
+  var mastered = 0;
+  if(G.practice){
+    mastered = applyPracticeResult();          /* 答对的从错题本划掉 */
+    $("#rVerdict").textContent = G.name + " · 错题练习 · 答对 " + G.correct + "/" + total +
+      (mastered ? "（已划掉 " + mastered + " 道）" : "") + " · 练习不计入排行榜";
+  }else{
+    recordWrongFromLog(G.log);                 /* 错题自动进错题本 */
+    $("#rVerdict").textContent = G.name + " · " + MODES[G.mode] + " · 正确率 " + acc + "% · " + verdictOf(acc);
+  }
+
+  $("#btnReviewMode").style.display = G.wrong ? "" : "none";
   renderWrongList();
-  G.rec = saveRank(G, acc);            /* 本机留档 */
-  showSubmitState("sending");
-  pushScore(G.rec, function(ok){       /* 推送到共享榜单，成功/失败都显示出来 */
-    G.submitted = ok;
-    showSubmitState(ok ? "ok" : "fail");
-  });
+
+  if(G.practice){
+    G.rec = null;
+    showSubmitState("practice");
+  }else{
+    G.rec = saveRank(G, acc);            /* 本机留档 */
+    showSubmitState("sending");
+    pushScore(G.rec, function(ok){       /* 推送到共享榜单，成功/失败都显示出来 */
+      G.submitted = ok;
+      showSubmitState(ok ? "ok" : "fail");
+    });
+  }
   go("result");
 }
 
@@ -1829,6 +2200,11 @@ function showSubmitState(state){
   if(state === "ok"){
     el.classList.add("ok");
     el.textContent = "✓ 成绩已上榜，其他人在「排行榜」里能看到你";
+    return;
+  }
+  if(state === "practice"){
+    el.classList.add("ok");
+    el.textContent = "✓ 错题练习已记录 · 练习成绩不计入排行榜";
     return;
   }
   if(state === "fail"){
@@ -2201,6 +2577,7 @@ document.addEventListener("keydown", function(e){
     if(txt && txt.indexOf("$") >= 0) renderExplain(li, txt);
   });
   updatePoolHint();
+  updateWrongBadge();
   route();
 })();
 </script>
